@@ -4,6 +4,15 @@ AI-powered lead generation and outreach for a digital marketing agency: ingest a
 score it, draft an email, approve it, send it. Planning documents are in `docs/` (they describe the
 original FastAPI + Postgres design).
 
+**Live demo:** https://leadforge-dashboard.krishna-patel092004.workers.dev
+
+| | |
+|---|---|
+| Dashboard | https://leadforge-dashboard.krishna-patel092004.workers.dev |
+| API health | https://leadforge-api.krishna-patel092004.workers.dev/health |
+
+The data is synthetic (`.example` addresses only) and no email is sent. Ask the maintainer for a sign-in.
+
 | Part | Tech |
 |---|---|
 | API (`apps/worker`) | Cloudflare Workers, TypeScript, Hono |
