@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.clients.ai_client import MODEL, call_structured
+from apps.api.clients.ai_client import call_structured, current_model
 from apps.api.models.orm.company import Company
 from apps.api.models.orm.enrichment import EnrichmentData
 from apps.api.models.orm.lead import Lead
@@ -79,7 +79,7 @@ async def generate_research_brief(
         summary=brief_schema.summary,
         personalization_angles=brief_schema.personalization_angles,
         insufficient_signal=brief_schema.insufficient_signal,
-        model_used=MODEL,
+        model_used=current_model(),
         prompt_version=PROMPT_VERSION,
     ))
     advance(lead, "research")
@@ -91,7 +91,7 @@ async def generate_research_brief(
         action="lead_researched",
         detail={
             "prompt_version": PROMPT_VERSION,
-            "model_used": MODEL,
+            "model_used": current_model(),
             "insufficient_signal": brief_schema.insufficient_signal,
         },
     )

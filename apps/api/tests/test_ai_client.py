@@ -12,13 +12,34 @@ def _api_error(code: int, message: str, status: str = "ERROR") -> genai_errors.A
     return genai_errors.APIError(code, {"error": {"code": code, "message": message, "status": status}})
 
 
-class FakeModels:
-    def __init__(self, outcomes):
-        self.outcomes = list(outcomes)
-        self.calls = 0
+class FakePager:
+    def __init__(self, items):
+        self.items = items
 
-    async def generate_content(self, **_kwargs):
+    def __aiter__(self):
+        async def gen():
+            for item in self.items:
+                yield item
+        return gen()
+
+
+def _model(name, actions=("generateContent",)):
+    return SimpleNamespace(name=f"models/{name}", supported_actions=list(actions))
+
+
+class FakeModels:
+    def __init__(self, outcomes, listing=()):
+        self.outcomes = list(outcomes)
+        self.listing = list(listing)
+        self.calls = 0
+        self.models_used = []
+
+    async def list(self):
+        return FakePager(self.listing)
+
+    async def generate_content(self, **kwargs):
         self.calls += 1
+        self.models_used.append(kwargs.get("model"))
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -32,8 +53,9 @@ def anyio_backend():
 
 @pytest.fixture
 def fake_gemini(monkeypatch):
-    def install(*outcomes):
-        models = FakeModels(outcomes)
+    def install(*outcomes, listing=()):
+        monkeypatch.setattr(ai_client, "_model", "gemini-2.5-flash")
+        models = FakeModels(outcomes, listing)
         client = SimpleNamespace(aio=SimpleNamespace(models=models))
         monkeypatch.setattr(ai_client, "_get_client", lambda: client)
 
@@ -97,3 +119,36 @@ async def test_broken_json_is_retried(fake_gemini):
 ])
 def test_friendly_messages(code, expected):
     assert expected in ai_client.friendly_error(_api_error(code, "x"))
+
+
+def test_thinking_config_per_model_family():
+    t = ai_client._thinking_config
+    assert t("gemini-2.5-flash").thinking_budget == 0
+    assert t("gemini-2.5-pro") is None
+    assert t("gemini-3.5-flash").thinking_level is not None
+    assert t("gemini-3.5-flash").thinking_budget is None  # Gemini 3 rejects a budget
+    assert t("something-else") is None
+
+
+@pytest.mark.anyio
+async def test_404_switches_once_to_newest_stable_flash(fake_gemini):
+    models = fake_gemini(
+        _api_error(404, "models/gemini-2.5-flash is not found", "NOT_FOUND"),
+        '{"summary": "ok"}',
+        listing=[_model("gemini-2.5-flash"), _model("gemini-3.5-flash-lite"), _model("gemini-3.5-flash"),
+                 _model("gemini-3.5-flash-preview-05"), _model("gemini-3.5-flash-image"),
+                 _model("gemini-4-flash-tts", ["generateContent"]), _model("gemini-9-flash", ["embedContent"])],
+    )
+    result = await ai_client.call_structured("research_brief_v1", VARS)
+    assert result == {"summary": "ok"}
+    assert models.models_used == ["gemini-2.5-flash", "gemini-3.5-flash"]
+    assert ai_client.current_model() == "gemini-3.5-flash"
+
+
+@pytest.mark.anyio
+async def test_404_with_no_usable_model_gives_plain_message(fake_gemini):
+    models = fake_gemini(_api_error(404, "not found", "NOT_FOUND"), listing=[_model("gemini-2.5-flash")])
+    with pytest.raises(ai_client.AIError) as exc:
+        await ai_client.call_structured("research_brief_v1", VARS)
+    assert models.calls == 1
+    assert "LEADFORGE_MODEL" in str(exc.value)

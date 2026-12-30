@@ -27,7 +27,7 @@ services:
       - key: SERVICE_API_KEY
         generateValue: true
       - key: LEADFORGE_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash
       # Set these in the dashboard when Render asks (see DEPLOY.md):
       - key: DATABASE_URL            # Neon connection string, any spelling
         sync: false

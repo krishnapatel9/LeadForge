@@ -7,6 +7,7 @@ tagging live centrally.
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 
 from apps.api.config import settings
@@ -17,7 +18,9 @@ from google.genai import types as genai_types
 logger = logging.getLogger("leadforge.ai_client")
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
-MODEL = settings.LEADFORGE_MODEL
+# The model in use. Starts as LEADFORGE_MODEL; switched once at runtime if Google
+# answers 404 for it (see _discover_model). Read it with current_model().
+_model: str = settings.LEADFORGE_MODEL
 
 _client: genai.Client | None = None
 
@@ -50,18 +53,59 @@ def _split_system_and_template(prompt_md: str) -> tuple[str, str]:
     return system, template_part
 
 
-def _generation_config(system: str) -> genai_types.GenerateContentConfig:
+def current_model() -> str:
+    return _model
+
+
+def _model_version(model: str) -> tuple[int, ...] | None:
+    m = re.match(r"^gemini-(\d+(?:\.\d+)*)-", model)
+    return tuple(int(p) for p in m.group(1).split(".")) if m else None
+
+
+def _thinking_config(model: str) -> genai_types.ThinkingConfig | None:
+    """Thinking is configured differently per model family: 2.5 Flash takes a token
+    budget (0 = off), other 2.x models get no setting, Gemini 3+ takes a level
+    (a budget of 0 is rejected there)."""
+    version = _model_version(model)
+    if version is None:
+        return None
+    if version[0] >= 3:
+        return genai_types.ThinkingConfig(thinking_level=genai_types.ThinkingLevel.LOW)
+    if version == (2, 5) and "flash" in model:
+        return genai_types.ThinkingConfig(thinking_budget=0)
+    return None
+
+
+def _generation_config(system: str, model: str | None = None) -> genai_types.GenerateContentConfig:
     kwargs = dict(
         system_instruction=system,
         response_mime_type="application/json",
-        # Gemini 2.5 counts "thinking" tokens against max_output_tokens; a 1000-token
-        # cap could be spent entirely on thinking and return an empty/cut-off reply.
-        max_output_tokens=2048,
+        # Thinking tokens count against max_output_tokens, so leave generous room.
+        max_output_tokens=8192,
     )
-    if "flash" in MODEL:
-        # Flash models allow turning thinking off; these prompts don't need it.
-        kwargs["thinking_config"] = genai_types.ThinkingConfig(thinking_budget=0)
+    thinking = _thinking_config(model or _model)
+    if thinking is not None:
+        kwargs["thinking_config"] = thinking
     return genai_types.GenerateContentConfig(**kwargs)
+
+
+async def _discover_model() -> str | None:
+    """Ask Google which models this key can use and pick the newest stable
+    gemini-N-flash (lite only if there is no plain flash). None if nothing fits."""
+    best: tuple[tuple[int, int, ...], str] | None = None
+    pager = await _get_client().aio.models.list()
+    async for m in pager:
+        name = (getattr(m, "name", "") or "").removeprefix("models/")
+        actions = getattr(m, "supported_actions", None) or []
+        if "generateContent" not in actions:
+            continue
+        match = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash(-lite)?", name)
+        if not match:  # skips preview, exp, image, tts, live and dated variants
+            continue
+        key = (0 if match.group(2) else 1, *_model_version(name))
+        if best is None or key > best[0]:
+            best = (key, name)
+    return best[1] if best else None
 
 
 def _parse_json(text: str | None) -> dict:
@@ -84,21 +128,25 @@ async def call_structured(prompt_name: str, template_vars: dict, max_retries: in
     prompt_md = _load_prompt(prompt_name)
     system, template = _split_system_and_template(prompt_md)
     user_message = template.format(**template_vars)
-    config = _generation_config(system)
 
     last_error: Exception | None = None
+    switched = False
     for attempt in range(1, max_retries + 1):
         try:
             response = await _get_client().aio.models.generate_content(
-                model=MODEL,
+                model=_model,
                 contents=user_message,
-                config=config,
+                config=_generation_config(system),
             )
             return _parse_json(response.text)
         except json.JSONDecodeError as exc:
             last_error = exc  # the model can return broken JSON now and then: try again
         except genai_errors.APIError as exc:
             last_error = exc
+            if _status(exc) == 404 and not switched:
+                switched = True
+                if await _switch_model(exc):
+                    continue
             if not _is_retryable(exc):
                 logger.warning("ai_client call failed for prompt=%s (not retried): %s", prompt_name, exc)
                 raise AIError(friendly_error(exc)) from exc
@@ -111,6 +159,23 @@ async def call_structured(prompt_name: str, template_vars: dict, max_retries: in
         )
 
     raise AIError(friendly_error(last_error))
+
+
+async def _switch_model(exc: Exception) -> bool:
+    """The configured model 404s for this key (retired, or closed to new keys).
+    Switch once to the newest Flash the key can use. True if switched."""
+    global _model
+    try:
+        found = await _discover_model()
+    except Exception:  # noqa: BLE001 - discovery is best effort
+        logger.exception("could not list Gemini models after a 404 on %s", _model)
+        return False
+    if not found or found == _model:
+        return False
+    logger.warning("Gemini model %s returned 404 (%s); switching to %s. "
+                   "Set LEADFORGE_MODEL=%s to make this permanent.", _model, exc, found, found)
+    _model = found
+    return True
 
 
 class AIError(RuntimeError):
@@ -138,7 +203,7 @@ def friendly_error(exc: Exception | None) -> str:
     if code == 429:
         return "Gemini's free-tier rate limit was reached. Wait about a minute, then try again."
     if code == 404:
-        return f"The Gemini model '{MODEL}' isn't available to this key. Check LEADFORGE_MODEL."
+        return f"The Gemini model '{_model}' isn't available to this key. Set LEADFORGE_MODEL to a model your key can use."
     if code is not None and code >= 500:
         return "Gemini is having problems right now. Try again in a minute."
     if code == 400:
@@ -149,7 +214,7 @@ def friendly_error(exc: Exception | None) -> str:
 async def probe() -> str:
     """Cheap check that the key works and the model exists (no tokens generated)."""
     try:
-        await _get_client().aio.models.get(model=MODEL)
+        await _get_client().aio.models.get(model=_model)
     except genai_errors.APIError as exc:
         raise AIError(friendly_error(exc)) from exc
-    return MODEL
+    return _model

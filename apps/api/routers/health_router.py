@@ -40,7 +40,7 @@ async def system_health(
         services.append(_svc("PostgreSQL", "Stores every lead and draft", "error", str(exc)[:200]))
 
     # Gemini: key present, plus an optional live probe
-    gemini_desc = f"Writes research summaries and drafts · {settings.LEADFORGE_MODEL}"
+    gemini_desc = f"Writes research summaries and drafts · {ai_client.current_model()}"
     if not settings.GEMINI_API_KEY:
         gemini_status = "missing_key"
         services.append(_svc("Google Gemini", gemini_desc, "not_configured", "GEMINI_API_KEY not set"))

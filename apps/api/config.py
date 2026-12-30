@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     PORT: int = 8000
     HOST: str = "0.0.0.0"
-    LEADFORGE_MODEL: str = "gemini-2.5-flash"
+    LEADFORGE_MODEL: str = "gemini-3.5-flash"
     # Comma-separated list of dashboard origins allowed to call the API
     CORS_ORIGINS: str = "http://localhost:3001,http://localhost:3000"
 
