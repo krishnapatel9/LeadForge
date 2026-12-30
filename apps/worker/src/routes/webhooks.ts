@@ -1,25 +1,28 @@
-import type { Client } from "@neondatabase/serverless";
 import { type Context, Hono } from "hono";
 import { serviceKeyMatches } from "../auth.ts";
 import { safeEqual, unsubscribeToken } from "../crypto.ts";
-import { logActivity, rows, tx } from "../db.ts";
+import { now, one, stmt } from "../db.ts";
 import type { AppEnv } from "../env.ts";
 import { HttpError } from "../errors.ts";
 import { normalizeEmail } from "../normalize.ts";
 
-async function unsubscribe(db: Client, email: string, source: string) {
-  return tx(db, async () => {
-    const leads = await rows(db, "select id, do_not_contact from leads where lower(email) = $1 for update", [normalizeEmail(email)]);
-    let updated = 0;
-    for (const lead of leads.filter((l) => !l.do_not_contact)) {
-      await db.query("update leads set do_not_contact = true, stage = 'unsubscribed', updated_at = now() where id = $1", [lead.id]);
-      // Pending drafts must never be sent after an opt-out
-      await db.query("update outreach_messages set status = 'rejected' where lead_id = $1 and status = 'draft'", [lead.id]);
-      await logActivity(db, lead.id, "System Webhook", "opt_out", { source });
-      updated++;
-    }
-    return { status: "unsubscribed", matches: leads.length, updated };
-  });
+async function unsubscribe(db: D1Database, email: string, source: string) {
+  const address = normalizeEmail(email);
+  const matches = (await one(db, "select count(*) as n from leads where lower(email) = ?1", [address]))!.n;
+  const openLeads = "select id from leads where lower(email) = ?1 and do_not_contact = 0";
+  // Atomic; the flag is set last so the first two statements still see who is affected
+  const results = await db.batch([
+    stmt(db,
+      `insert into activity_log (lead_id, actor, action, detail)
+       select id, 'System Webhook', 'opt_out', ?2 from leads where lower(email) = ?1 and do_not_contact = 0`,
+      [address, JSON.stringify({ source })]),
+    // Pending drafts must never be sent after an opt-out
+    stmt(db, `update outreach_messages set status = 'rejected' where status = 'draft' and lead_id in (${openLeads})`, [address]),
+    stmt(db,
+      "update leads set do_not_contact = 1, stage = 'unsubscribed', updated_at = ?2 where lower(email) = ?1 and do_not_contact = 0",
+      [address, now()]),
+  ]);
+  return { status: "unsubscribed", matches, updated: results[2].meta.changes };
 }
 
 /** Stops anyone unsubscribing arbitrary addresses. */

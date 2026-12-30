@@ -1,27 +1,28 @@
-// End to end through the real routes and SQL, against an in-process Postgres (PGlite).
-import { PGlite } from "@electric-sql/pglite";
-import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-// @ts-ignore node types are only for tests
+// End to end through the real routes and SQL, against wrangler's local D1 (same engine as production).
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getPlatformProxy } from "wrangler";
+import app from "../src/index.ts";
 import { normalizeDomain } from "../src/normalize.ts";
 import { pickModel, thinkingConfig } from "../src/ai.ts";
 import { score } from "../src/scoring.ts";
 import { verifyToken, signToken } from "../src/crypto.ts";
 
-const pg = new PGlite({ extensions: { pgcrypto } });
-vi.mock("../src/db.ts", async (original) => ({
-  ...(await original<object>()),
-  connect: async () => ({ query: (t: string, p?: unknown[]) => pg.query(t, p as any[]), end: async () => {} }),
-}));
-const { default: app } = await import("../src/index.ts");
-
-const env = {
-  DATABASE_URL: "test", JWT_SECRET: "test-secret", GEMINI_API_KEY: "k", SERVICE_API_KEY: "svc",
+const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
+const DB = platform.env.DB;
+const env: Record<string, any> = {
+  DB, JWT_SECRET: "test-secret", GEMINI_API_KEY: "k", SERVICE_API_KEY: "svc",
   CORS_ORIGINS: "https://dash.example/", BOOTSTRAP_ADMIN_EMAIL: "admin@x.example",
   BOOTSTRAP_ADMIN_PASSWORD: "a-long-password-1",
 };
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as any;
+
+// Stubs for Gemini and Resend. Hooks let a test act while a call is in flight.
+let sends = 0;
+let sendStatus = 200;
+let duringSend: null | (() => Promise<unknown>) = null;
+let duringAi: null | (() => Promise<unknown>) = null;
+const sql = async (q: string, ...p: unknown[]) => (await DB.prepare(q).bind(...p).all()).results as any[];
 let token = "";
 
 async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -36,10 +37,18 @@ async function api(method: string, path: string, body?: unknown, headers: Record
 }
 
 beforeAll(async () => {
-  const dir = new URL("../../api/db/migrations/", (import.meta as any).url);
-  for (const file of readdirSync(dir).sort()) await pg.exec(readFileSync(new URL(file, dir), "utf8"));
-  // Gemini stub
+  const dir = new URL("../migrations/", (import.meta as any).url);
+  for (const file of readdirSync(dir as any).sort()) {
+    const text = readFileSync(new URL(file, dir) as any, "utf8").replace(/--.*$/gm, "");
+    for (const statement of text.split(/;\s*$/m).map((x) => x.trim()).filter(Boolean)) await DB.prepare(statement).run();
+  }
   vi.stubGlobal("fetch", async (url: string, init: any) => {
+    if (String(url).includes("resend.com")) {
+      sends++;
+      const hook = duringSend; duringSend = null; await hook?.();
+      return new Response("{}", { status: sendStatus });
+    }
+    const hook = duringAi; duringAi = null; await hook?.();
     const system = JSON.parse(init.body).systemInstruction.parts[0].text;
     const answer = system.includes("research analyst")
       ? { summary: "Needs pipeline.", personalization_angles: ["hiring"], insufficient_signal: false }
@@ -47,6 +56,7 @@ beforeAll(async () => {
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] });
   });
 });
+afterAll(() => platform.dispose());
 
 describe("pure rules", () => {
   it("normalises domains and scores", () => {
@@ -130,5 +140,97 @@ describe("API", () => {
     expect((await api("GET", "/webhooks/unsubscribe?email=jane@acme.example&token=bad")).status).toBe(403);
     const res = await api("POST", "/webhooks/unsubscribe", { email: "jane@acme.example" }, { "x-api-key": "svc" });
     expect(res.body).toMatchObject({ matches: 1, updated: 1 });
+  });
+});
+
+// Each of these is a way two requests could corrupt data or email someone twice.
+describe("concurrency and failure handling", () => {
+  let n = 0;
+  const newLead = () => ({ company_name: "Race", domain: `race${n}.example`, full_name: "R", title: "CMO",
+    email: `r${n}@race${n}.example`, industry: "SaaS" });
+
+  async function drafted() {
+    n++;
+    const id = (await api("POST", "/leads/ingest", newLead())).body.lead_id;
+    for (const step of ["research", "score", "draft-outreach"]) expect((await api("POST", `/leads/${id}/${step}`)).status).toBe(200);
+    return id as string;
+  }
+  const messages = (id: string) => sql("select status from outreach_messages where lead_id = ?1 order by rowid", id);
+  const lead = async (id: string) => (await sql("select stage, do_not_contact from leads where id = ?1", id))[0];
+
+  beforeAll(async () => {
+    token = (await api("POST", "/auth/login", { email: "admin@x.example", password: env.BOOTSTRAP_ADMIN_PASSWORD })).body.access_token;
+    Object.assign(env, { RESEND_API_KEY: "r", EMAIL_FROM: "a@b.example" });
+  });
+
+  it("ingests one lead when the same email arrives twice at once", async () => {
+    n++;
+    const both = await Promise.all([api("POST", "/leads/ingest", newLead()), api("POST", "/leads/ingest", newLead())]);
+    expect(both.map((r) => r.body.status).sort()).toEqual(["ingested", "skipped"]);
+    expect(both[0].body.lead_id).toBe(both[1].body.lead_id);
+    expect(await sql("select 1 from activity_log where lead_id = ?1", both[0].body.lead_id)).toHaveLength(1);
+  });
+
+  it("sends once when two approvals arrive together", async () => {
+    const id = await drafted();
+    sends = 0;
+    const both = await Promise.all([api("POST", `/leads/${id}/outreach/approve`), api("POST", `/leads/${id}/outreach/approve`)]);
+    expect(sends).toBe(1);
+    expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await messages(id)).toEqual([{ status: "sent" }]);
+  });
+
+  it("refuses to redraft, reject or re-approve while sending", async () => {
+    const id = await drafted();
+    sends = 0;
+    const during: number[] = [];
+    duringSend = async () => {
+      for (const path of ["draft-outreach", "outreach/reject", "outreach/approve"]) during.push((await api("POST", `/leads/${id}/${path}`)).status);
+    };
+    expect((await api("POST", `/leads/${id}/outreach/approve`)).status).toBe(200);
+    expect(during).toEqual([409, 409, 409]);
+    expect(sends).toBe(1);
+    expect(await messages(id)).toEqual([{ status: "sent" }]);
+  });
+
+  it("keeps the draft when sending fails", async () => {
+    const id = await drafted();
+    sendStatus = 500;
+    expect((await api("POST", `/leads/${id}/outreach/approve`, { subject: "Edited" })).status).toBe(502);
+    sendStatus = 200;
+    expect(await messages(id)).toEqual([{ status: "draft" }]);
+    expect((await lead(id)).stage).toBe("outreach_drafted");
+  });
+
+  it("does not undo an opt-out that arrives during a send", async () => {
+    const id = await drafted();
+    const email = (await sql("select email from leads where id = ?1", id))[0].email;
+    duringSend = () => api("POST", "/webhooks/unsubscribe", { email }, { "x-api-key": "svc" });
+    expect((await api("POST", `/leads/${id}/outreach/approve`)).status).toBe(200);
+    expect(await lead(id)).toEqual({ stage: "unsubscribed", do_not_contact: 1 });
+  });
+
+  it("saves nothing when the lead opts out while the AI is writing", async () => {
+    n++;
+    const input = newLead();
+    const id = (await api("POST", "/leads/ingest", input)).body.lead_id;
+    duringAi = () => api("POST", "/webhooks/unsubscribe", { email: input.email }, { "x-api-key": "svc" });
+    expect((await api("POST", `/leads/${id}/research`)).status).toBe(400);
+    expect(await sql("select 1 from research_briefs where lead_id = ?1", id)).toHaveLength(0);
+    expect((await lead(id)).stage).toBe("unsubscribed");
+  });
+
+  it("rejects a draft once, and lets a stuck send be discarded only later", async () => {
+    const id = await drafted();
+    const both = await Promise.all([api("POST", `/leads/${id}/outreach/reject`), api("POST", `/leads/${id}/outreach/reject`)]);
+    expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await sql("select 1 from activity_log where lead_id = ?1 and action = 'outreach_rejected'", id)).toHaveLength(1);
+    expect((await lead(id)).stage).toBe("scored");
+
+    const stuck = await drafted();
+    await sql("update outreach_messages set status = 'approved', claimed_at = ?2 where lead_id = ?1", stuck, new Date().toISOString());
+    expect((await api("POST", `/leads/${stuck}/outreach/reject`)).status).toBe(409);
+    await sql("update outreach_messages set claimed_at = '2000-01-01T00:00:00.000Z' where lead_id = ?1", stuck);
+    expect((await api("POST", `/leads/${stuck}/outreach/reject`)).status).toBe(200);
   });
 });

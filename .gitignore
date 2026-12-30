@@ -7,3 +7,7 @@ node_modules/
 .venv/
 poc_results.csv
 .next/
+
+# wrangler local state and secrets
+.wrangler/
+.dev.vars

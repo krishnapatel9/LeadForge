@@ -7,16 +7,15 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "migrate": "node scripts/migrate.mjs",
-    "create-user": "node scripts/create-user.mjs"
+    "migrate": "wrangler d1 migrations apply leadforge",
+    "create-user": "node scripts/create-user.mjs",
+    "seed": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
     "hono": "^5.0.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261227.1",
-    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",

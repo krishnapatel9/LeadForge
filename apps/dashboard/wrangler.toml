@@ -1,0 +1,8 @@
+# The dashboard: static files from `next build`, served by Cloudflare. `npm run deploy`.
+name = "leadforge-dashboard"
+compatibility_date = "2025-06-01"
+account_id = "e2f7d218d95793f5462a020eb69e773d"
+
+[assets]
+directory = "./out"
+not_found_handling = "404-page"

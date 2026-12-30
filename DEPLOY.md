@@ -1,74 +1,51 @@
-# Deploying LeadForge for free
+# Deploying LeadForge (all on Cloudflare, free plan)
 
-| Part | Where | Cost |
-|---|---|---|
-| Dashboard (Next.js) | Vercel, project `lead-forge-u97p` | Free |
-| API (`apps/worker`, TypeScript + Hono) | Cloudflare Workers | Free |
-| Database (Postgres) | Neon | Free, 0.5 GB |
+| Part | Where |
+|---|---|
+| Dashboard | Worker `leadforge-dashboard` (static files) |
+| API | Worker `leadforge-api` |
+| Database | D1 database `leadforge` |
 
-## 1. Database: Neon
+Sign in once with `npx wrangler login`, using the account in the two `wrangler.toml` files.
 
-Create a project at https://neon.tech and copy the connection string (**Connect**).
-An existing LeadForge database works as it is. For a new one, apply the schema:
+## API and database (from `apps/worker`)
 
 ```powershell
-cd apps/worker
 npm install
-$env:DATABASE_URL = "<Neon connection string>"
-npm run migrate
-```
-
-## 2. API: Cloudflare Workers
-
-From `apps/worker`:
-
-```powershell
-npx wrangler login
-npx wrangler deploy
-```
-
-Then set the secrets (each command prompts for the value):
-
-```powershell
-npx wrangler secret put DATABASE_URL
+npm run migrate -- --remote
+npm run deploy
 npx wrangler secret put JWT_SECRET
 npx wrangler secret put GEMINI_API_KEY
 ```
 
-`JWT_SECRET` is any long random string. Optional secrets: `SERVICE_API_KEY` (for
-`/leads/ingest` automation), `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`
-(creates that admin at first sign-in), `RESEND_API_KEY` and `EMAIL_FROM` (real email;
-without them approved emails are only logged, see `npx wrangler tail`).
+`JWT_SECRET` is any long random string. A new account also needs a D1 database first
+(`npx wrangler d1 create leadforge`, then put its id in `wrangler.toml`).
 
-Non-secret settings (`CORS_ORIGINS`, `LEADFORGE_MODEL`, `AGENCY_POSTAL_ADDRESS`,
-`PUBLIC_API_URL`) are in `wrangler.toml`. Put your real postal address there before
-sending real email.
-
-Open `https://leadforge-api.<your-subdomain>.workers.dev/health`: `{"status":"ok"}`.
-
-## 3. Passwords
-
-Passwords set by the old Python API (scrypt) don't work on the Worker. Reset yours once:
+Create your sign-in (it prompts for the password), and optionally add demo data:
 
 ```powershell
-$env:DATABASE_URL = "<Neon connection string>"
-npm run create-user -- admin@leadforge.demo admin
-Remove-Item Env:DATABASE_URL
+npm run create-user -- you@example.com admin
+npm run seed
 ```
 
-## 4. Dashboard: Vercel
+Optional secrets: `SERVICE_API_KEY` (automation), `RESEND_API_KEY` and `EMAIL_FROM` (real email).
+Non-secret settings are in `wrangler.toml`; set your real postal address there before sending.
 
-Set `NEXT_PUBLIC_API_BASE` (type **Config**) to the Worker URL, without a trailing
-slash, and redeploy.
+## Dashboard (from `apps/dashboard`)
+
+```powershell
+npm install
+npm run deploy
+```
+
+The addresses are in `.env.production`. If they change, update `CORS_ORIGINS` in
+`apps/worker/wrangler.toml` too and deploy both.
 
 ## Notes
 
-* **Free-plan CPU limit:** 10 ms per request. Waiting on Gemini or Neon doesn't count;
-  password hashing at sign-in is the heaviest step. If sign-in fails with error 1102,
-  that limit is the reason.
-* The sign-in throttle is per Worker instance. Add a Cloudflare rate-limiting rule for a hard limit.
-* Delete the old Cloudflare Worker `leadforge-keepalive` and the Render service; neither is used.
-* Local development: copy `.dev.vars.example` to `.dev.vars`, then `npm run dev`.
-  Tests: `npm test` (uses an in-process Postgres, no setup).
-* `apps/api` is the earlier Python version. It isn't deployed; it still holds the SQL
-  migrations and the demo seed script.
+* **Free-plan CPU limit** is 10 ms per request. Waiting on Gemini or D1 doesn't count; password
+  hashing at sign-in is the heaviest step. Error 1102 means a request went over.
+* The sign-in throttle is per Worker instance; add a rate-limiting rule for a hard limit.
+* D1 keeps restorable history: `npx wrangler d1 time-travel info leadforge`.
+* The old Render service, Vercel project, Neon database and `leadforge-keepalive` Worker are unused
+  and can be deleted.

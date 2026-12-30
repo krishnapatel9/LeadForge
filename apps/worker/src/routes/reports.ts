@@ -2,26 +2,25 @@
  * Performance numbers. Everything is a cohort of the leads sourced in the last `days` days,
  * so KPIs and funnel describe the same leads; deltas compare with the period before.
  */
-import type { Client } from "@neondatabase/serverless";
 import { Hono } from "hono";
 import { anyUser } from "../auth.ts";
 import { LATEST_SCORE, one, rows } from "../db.ts";
 import type { AppEnv } from "../env.ts";
 import { HttpError } from "../errors.ts";
 
-async function cohort(db: Client, orgId: string, start: Date, end: Date) {
-  const where = "l.org_id = $1 and l.created_at >= $2 and l.created_at < $3";
-  const l = await one(db,
-    `select count(l.id)::int as sourced, count(latest_score.lead_id)::int as scored,
+async function cohort(db: D1Database, orgId: string, start: Date, end: Date) {
+  const where = "l.org_id = ?1 and l.created_at >= ?2 and l.created_at < ?3";
+  const l = (await one(db,
+    `select count(l.id) as sourced, count(latest_score.lead_id) as scored,
        avg(latest_score.total_score) as avg_score,
-       (count(*) filter (where l.stage in ('replied','booked','won')))::int as replies,
-       (count(*) filter (where l.stage in ('booked','won')))::int as booked
-     from leads l left join ${LATEST_SCORE} on latest_score.lead_id = l.id where ${where}`, [orgId, start, end]);
-  const m = await one(db,
-    `select (count(distinct m.lead_id) filter (where m.status = 'sent'))::int as approved_leads,
-       (count(*) filter (where m.status = 'sent'))::int as sent,
-       (count(*) filter (where m.status = 'rejected'))::int as rejected
-     from outreach_messages m join leads l on l.id = m.lead_id where ${where}`, [orgId, start, end]);
+       count(*) filter (where l.stage in ('replied','booked','won')) as replies,
+       count(*) filter (where l.stage in ('booked','won')) as booked
+     from leads l left join ${LATEST_SCORE} on latest_score.lead_id = l.id where ${where}`, [orgId, start.toISOString(), end.toISOString()]))!;
+  const m = (await one(db,
+    `select count(distinct m.lead_id) filter (where m.status = 'sent') as approved_leads,
+       count(*) filter (where m.status = 'sent') as sent,
+       count(*) filter (where m.status = 'rejected') as rejected
+     from outreach_messages m join leads l on l.id = m.lead_id where ${where}`, [orgId, start.toISOString(), end.toISOString()]))!;
   const decided = m.sent + m.rejected;
   return {
     sourced: l.sourced as number, scored: l.scored as number,
@@ -91,7 +90,7 @@ app.get("/export.csv", anyUser, async (c) => {
      left join ${LATEST_SCORE} on latest_score.lead_id = l.id
      left join (select lead_id, max(sent_at) as sent_at from outreach_messages where status='sent' group by lead_id) s
        on s.lead_id = l.id
-     where l.org_id = $1 and l.created_at >= $2 order by l.created_at desc`, [c.var.principal.orgId, start]);
+     where l.org_id = ?1 and l.created_at >= ?2 order by l.created_at desc`, [c.var.principal.orgId, start.toISOString()]);
 
   const header = ["full_name", "title", "email", "company", "domain", "stage", "tier", "total_score",
     "do_not_contact", "added", "sent_at"];

@@ -30,15 +30,15 @@ app.get("/", anyUser, async (c) =>
   c.json((await rows(c.var.db,
     `select c.*, s.sourced, s.avg_score, s.sent, s.replies from campaigns c
      left join (
-       select l.campaign_id, count(l.id)::int as sourced, avg(latest_score.total_score) as avg_score,
-         count(e.lead_id)::int as sent,
-         (count(*) filter (where l.stage in ('replied','booked','won')))::int as replies
+       select l.campaign_id, count(l.id) as sourced, avg(latest_score.total_score) as avg_score,
+         count(e.lead_id) as sent,
+         count(*) filter (where l.stage in ('replied','booked','won')) as replies
        from leads l
        left join ${LATEST_SCORE} on latest_score.lead_id = l.id
        left join (select distinct lead_id from outreach_messages where status = 'sent') e on e.lead_id = l.id
        where l.campaign_id is not null group by l.campaign_id
      ) s on s.campaign_id = c.id
-     where c.org_id = $1 order by c.created_at desc`, [c.var.principal.orgId])).map(out)));
+     where c.org_id = ?1 order by c.created_at desc`, [c.var.principal.orgId])).map(out)));
 
 app.post("/", campaignEditor, async (c) => {
   const body = await jsonBody(c);
@@ -46,7 +46,7 @@ app.post("/", campaignEditor, async (c) => {
   if (!name) throw new HttpError(422, "name must not be empty");
   const icp = Object.fromEntries(
     (["industry", "company_size"] as const).map((k) => [k, optStr(body, k, 100)]).filter(([, v]) => v));
-  const row = await one(c.var.db, "insert into campaigns (org_id, name, icp_filter) values ($1,$2,$3) returning *",
+  const row = await one(c.var.db, "insert into campaigns (org_id, name, icp_filter) values (?1,?2,?3) returning *",
     [c.var.principal.orgId, name, JSON.stringify(icp)]);
   return c.json(out(row), 201);
 });
@@ -54,7 +54,7 @@ app.post("/", campaignEditor, async (c) => {
 app.patch("/:id", campaignEditor, async (c) => {
   const id = c.req.param("id");
   const row = isUuid(id)
-    ? await one(c.var.db, "select * from campaigns where id = $1 and org_id = $2", [id, c.var.principal.orgId])
+    ? await one(c.var.db, "select * from campaigns where id = ?1 and org_id = ?2", [id, c.var.principal.orgId])
     : undefined;
   if (!row) throw new HttpError(404, "Campaign not found");
   const body = await jsonBody(c);
@@ -68,8 +68,8 @@ app.patch("/:id", campaignEditor, async (c) => {
     if (value) icp[key] = value;
     else delete icp[key];
   }
-  const updated = await one(c.var.db, "update campaigns set name=$2, active=$3, icp_filter=$4 where id=$1 returning *",
-    [id, name?.trim() ?? row.name, active, JSON.stringify(icp)]);
+  const updated = await one(c.var.db, "update campaigns set name=?2, active=?3, icp_filter=?4 where id=?1 returning *",
+    [id, name?.trim() ?? row.name, Number(active), JSON.stringify(icp)]);
   return c.json(out(updated));
 });
 

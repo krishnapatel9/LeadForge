@@ -1,47 +1,45 @@
-import { Client } from "@neondatabase/serverless";
+/**
+ * Cloudflare D1 helpers. D1 has no interactive transactions: multi-statement writes go
+ * through `db.batch()`, which is atomic, with the preconditions written into each statement.
+ */
+const BOOLEANS = new Set(["active", "is_active", "do_not_contact", "email_verified", "bounced", "insufficient_signal", "resolved"]);
+const JSON_COLUMNS = new Set(["tech_stack", "raw_enrichment", "hiring_signals", "news_triggers",
+  "personalization_angles", "icp_filter", "detail", "payload"]);
 
-/** Neon's connection string in any spelling (the Python API accepted "+asyncpg" too). */
-export function normalizeDatabaseUrl(url: string): string {
-  return url.trim().replace(/^postgres(ql)?(\+\w+)?:\/\//, "postgresql://").replace(/([?&])ssl=/, "$1sslmode=");
-}
-
-/** One WebSocket connection per request: Workers can't share sockets between requests. */
-export async function connect(url: string): Promise<Client> {
-  const client = new Client(normalizeDatabaseUrl(url));
-  await client.connect();
-  return client;
-}
-
-export async function rows<T = any>(db: Client, text: string, params: unknown[] = []): Promise<T[]> {
-  return (await db.query(text, params)).rows as T[];
-}
-
-export async function one<T = any>(db: Client, text: string, params: unknown[] = []): Promise<T | undefined> {
-  return (await rows<T>(db, text, params))[0];
-}
-
-/** Runs `fn` in a transaction; any throw rolls everything back. */
-export async function tx<T>(db: Client, fn: () => Promise<T>): Promise<T> {
-  await db.query("BEGIN");
-  try {
-    const result = await fn();
-    await db.query("COMMIT");
-    return result;
-  } catch (err) {
-    await db.query("ROLLBACK").catch(() => {});
-    throw err;
+/** SQLite stores booleans as 0/1 and JSON as text; give the API the real types. */
+function decode(row: any) {
+  for (const key in row) {
+    if (row[key] === null) continue;
+    if (BOOLEANS.has(key)) row[key] = Boolean(row[key]);
+    else if (JSON_COLUMNS.has(key)) row[key] = JSON.parse(row[key]);
   }
+  return row;
 }
 
-export async function logActivity(
-  db: Client, leadId: string, actor: string, action: string, detail: unknown = {},
-): Promise<void> {
-  await db.query("insert into activity_log (lead_id, actor, action, detail) values ($1,$2,$3,$4)",
-    [leadId, actor, action, JSON.stringify(detail)]);
+export const stmt = (db: D1Database, sql: string, params: unknown[] = []) => db.prepare(sql).bind(...params);
+
+export async function rows<T = any>(db: D1Database, sql: string, params: unknown[] = []): Promise<T[]> {
+  return (await stmt(db, sql, params).all()).results.map(decode) as T[];
 }
+
+export async function one<T = any>(db: D1Database, sql: string, params: unknown[] = []): Promise<T | undefined> {
+  return (await rows<T>(db, sql, params))[0];
+}
+
+/** Returns the number of rows changed. */
+export async function run(db: D1Database, sql: string, params: unknown[] = []): Promise<number> {
+  return (await stmt(db, sql, params).run()).meta.changes;
+}
+
+export const now = () => new Date().toISOString();
 
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+/** A constant list for `in (...)`. Only for values defined in this code, never user input. */
+export const sqlList = (values: readonly string[]) => values.map((v) => `'${v}'`).join(",");
+
 /** Latest score per lead, joined instead of queried once per lead. */
-export const LATEST_SCORE = `(select distinct on (lead_id) lead_id, tier, total_score
-  from lead_scores order by lead_id, created_at desc) latest_score`;
+export const LATEST_SCORE = `(select lead_id, tier, total_score from (
+  select lead_id, tier, total_score,
+    row_number() over (partition by lead_id order by created_at desc, rowid desc) as rn
+  from lead_scores) where rn = 1) latest_score`;

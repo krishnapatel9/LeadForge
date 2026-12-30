@@ -1,7 +1,6 @@
-/** LeadForge API on Cloudflare Workers. Database: Neon over WebSocket. */
+/** LeadForge API on Cloudflare Workers. Database: Cloudflare D1. */
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { connect } from "./db.ts";
 import type { AppEnv } from "./env.ts";
 import { HttpError } from "./errors.ts";
 import auth from "./routes/auth.ts";
@@ -28,18 +27,12 @@ app.use("*", cors({
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 
-// One database connection per request
 app.use("*", async (c, next) => {
-  if (!c.env.DATABASE_URL || !c.env.JWT_SECRET) {
-    throw new HttpError(503, "The API is missing DATABASE_URL or JWT_SECRET. Set them with `wrangler secret put`.");
+  if (!c.env.JWT_SECRET) {
+    throw new HttpError(503, "The API is missing JWT_SECRET. Set it with `wrangler secret put`.");
   }
-  const db = await connect(c.env.DATABASE_URL);
-  c.set("db", db);
-  try {
-    await next();
-  } finally {
-    c.executionCtx.waitUntil(db.end());
-  }
+  c.set("db", c.env.DB);
+  await next();
 });
 
 app.route("/auth", auth);

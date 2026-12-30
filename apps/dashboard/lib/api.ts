@@ -2,11 +2,8 @@ import { API_BASE } from "./site";
 import { clearSession, getSession, isPublicPath } from "./auth";
 
 /*
- * The API runs on Render's free plan. A Cloudflare cron Worker pings it every
- * 10 minutes so it normally stays awake, but after a deploy or a missed ping it
- * can take 30-60 s to start. So we (1) start waking it as soon as the dashboard
- * loads, and (2) retry requests that fail because it is still starting, while a
- * "Starting the server" banner shows (see ServerWakeBanner).
+ * Requests that get no response, or a 503/504, are retried for a short while and
+ * a "Starting the server" banner shows meanwhile (see ServerWakeBanner).
  */
 export const SERVER_WAKING_EVENT = "lf-server-waking";
 const RETRY_DELAY_MS = 3000;
@@ -26,8 +23,7 @@ export function wakeApi() {
   fetch(`${API_BASE}/health`, { cache: "no-store" }).catch(() => {});
 }
 
-// While the API is starting, Render's proxy answers without CORS headers, so the
-// browser reports a network error (handled below). 503/504 can also show up.
+// A dropped connection shows up as a network error (handled below), as can 503/504.
 // 502 is NOT retried: the API itself uses 502 when Gemini or SMTP fails, and
 // retrying that would repeat the AI call for 90 s and hide the real error.
 const STARTING_STATUSES = new Set([503, 504]);

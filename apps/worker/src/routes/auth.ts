@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { anyUser } from "../auth.ts";
 import { hashPassword, MIN_PASSWORD_LENGTH, signToken, verifyPassword } from "../crypto.ts";
-import { one } from "../db.ts";
+import { now, one, run } from "../db.ts";
 import type { AppEnv, Env } from "../env.ts";
 import { HttpError } from "../errors.ts";
 import { normalizeEmail } from "../normalize.ts";
@@ -13,16 +13,15 @@ const failures = new Map<string, number[]>();
 const WINDOW = 15 * 60 * 1000;
 
 /** Creates the first admin from BOOTSTRAP_ADMIN_* if that account doesn't exist. Never changes one. */
-async function bootstrapAdmin(env: Env, db: any, email: string) {
+async function bootstrapAdmin(env: Env, db: D1Database, email: string) {
   const admin = normalizeEmail(env.BOOTSTRAP_ADMIN_EMAIL ?? "");
   const password = env.BOOTSTRAP_ADMIN_PASSWORD ?? "";
   if (email !== admin || !admin.includes("@") || password.length < MIN_PASSWORD_LENGTH) return;
-  if (await one(db, "select 1 from users where lower(email) = $1", [admin])) return;
-  const org = (await one(db, "select id from organizations limit 1"))
-    ?? (await one(db, "insert into organizations (name) values ('Default Agency') returning id"));
-  await db.query(
-    "insert into users (org_id, email, name, role, password_hash) values ($1,$2,'Admin','admin',$3) on conflict do nothing",
-    [org.id, admin, await hashPassword(password)]);
+  if (await one(db, "select 1 from users where lower(email) = ?1", [admin])) return;
+  await run(db,
+    `insert into users (org_id, email, name, role, password_hash)
+     select id, ?1, 'Admin', 'admin', ?2 from organizations limit 1 on conflict do nothing`,
+    [admin, await hashPassword(password)]);
 }
 
 const app = new Hono<AppEnv>();
@@ -37,14 +36,14 @@ app.post("/login", async (c) => {
   if (recent.length >= 5) throw new HttpError(429, "Too many failed sign-in attempts. Try again in 15 minutes.");
 
   await bootstrapAdmin(c.env, c.var.db, email);
-  const user = await one(c.var.db, "select * from users where lower(email) = $1", [email]);
+  const user = await one(c.var.db, "select * from users where lower(email) = ?1", [email]);
   const ok = (await verifyPassword(password, user?.password_hash)) && user.is_active;
   if (!ok) {
     failures.set(key, [...recent, Date.now()]);
     throw new HttpError(401, "Invalid email or password");
   }
   failures.delete(key);
-  await c.var.db.query("update users set last_login_at = now() where id = $1", [user.id]);
+  await run(c.var.db, "update users set last_login_at = ?2 where id = ?1", [user.id, now()]);
 
   const expiresIn = Number(c.env.JWT_EXPIRE_MINUTES || 480) * 60;
   const token = await signToken({ sub: user.id, role: user.role, org: user.org_id }, c.env.JWT_SECRET, expiresIn);
@@ -55,7 +54,7 @@ app.get("/me", async (c, next) => {
   if (!c.req.header("authorization") && c.req.header("x-api-key")) throw new HttpError(400, "Service keys have no user profile");
   await next();
 }, anyUser, async (c) => {
-  const user = await one(c.var.db, "select * from users where id = $1", [c.var.principal.userId]);
+  const user = await one(c.var.db, "select * from users where id = ?1", [c.var.principal.userId]);
   return c.json(userOut(user));
 });
 

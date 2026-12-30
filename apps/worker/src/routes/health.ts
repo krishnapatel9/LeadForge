@@ -12,7 +12,7 @@ const svc = (name: string, description: string, status: string, detail: string) 
 app.get("/system-health", anyUser, async (c) => {
   const env = c.env;
   // Reaching this handler already needed a database round trip (sign-in check)
-  const services = [svc("PostgreSQL", "Stores every lead and draft", "ok", "Connected")];
+  const services = [svc("Cloudflare D1", "Stores every lead and draft", "ok", "Connected")];
 
   const desc = `Writes research summaries and drafts · ${currentModel(env)}`;
   let gemini = "configured";
@@ -39,7 +39,7 @@ app.get("/system-health", anyUser, async (c) => {
   services.push(svc("Clay", "Adds headcount, tech stack and company news",
     env.CLAY_API_KEY ? "ok" : "not_configured", env.CLAY_API_KEY ? "Key set" : "CLAY_API_KEY not set"));
 
-  const errors = await one(c.var.db, "select count(*)::int as n from pipeline_errors where not resolved").catch(() => undefined);
+  const errors = await one(c.var.db, "select count(*) as n from pipeline_errors where resolved = 0").catch(() => undefined);
   const base = (env.PUBLIC_API_URL || new URL(c.req.url).origin).replace(/\/+$/, "");
   return c.json({
     ok: gemini === "configured",

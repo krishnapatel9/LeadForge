@@ -21,7 +21,7 @@ export function requireRoles(roles: string[], { allowService = false } = {}): Mi
       const payload = await verifyToken(bearer, c.env.JWT_SECRET);
       if (!payload || !isUuid(String(payload.sub))) throw new HttpError(401, "Invalid or expired token");
       // Re-read the user so a deactivated account or changed role takes effect at once
-      const user = await one(c.var.db, "select id, email, role, org_id, is_active from users where id = $1", [payload.sub]);
+      const user = await one(c.var.db, "select id, email, role, org_id, is_active from users where id = ?1", [payload.sub]);
       if (!user?.is_active) throw new HttpError(401, "Account not found or disabled");
       principal = { kind: "user", role: user.role, userId: user.id, email: user.email, orgId: user.org_id };
     } else if (apiKey !== undefined) {

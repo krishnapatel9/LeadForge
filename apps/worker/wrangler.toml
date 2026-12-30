@@ -8,11 +8,16 @@ account_id = "e2f7d218d95793f5462a020eb69e773d"
 enabled = true
 
 # Non-secret settings. Secrets are set with `npx wrangler secret put NAME`:
-# DATABASE_URL, JWT_SECRET, GEMINI_API_KEY, SERVICE_API_KEY (optional),
+# JWT_SECRET, GEMINI_API_KEY, SERVICE_API_KEY (optional),
 # BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, RESEND_API_KEY (optional).
 [vars]
-CORS_ORIGINS = "https://lead-forge-u97p.vercel.app"
+CORS_ORIGINS = "https://leadforge-dashboard.krishna-patel092004.workers.dev"
 LEADFORGE_MODEL = "gemini-3.5-flash"
 AGENCY_POSTAL_ADDRESS = "LeadForge Agency, 548 Market St, San Francisco, CA 94104"
 # Public URL of this Worker (used in unsubscribe links). Empty = use the request's own origin.
 PUBLIC_API_URL = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "leadforge"
+database_id = "756c33dd-364b-45bb-ae41-8d5f19bc8b36"

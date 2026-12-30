@@ -1,4 +1,4 @@
-// Mirrors apps/api/models/schemas.py and the router responses. Keep in sync.
+// Mirrors the responses of apps/worker/src/routes. Keep in sync.
 
 export type Tier = "hot" | "warm" | "cool";
 

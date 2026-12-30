@@ -1,7 +1,7 @@
 import type { PipelineAction, Stage, Tier } from "./types";
 
 // The prototype's four-step progress bar, mapped from the API's real stages
-// (apps/api/services/lead_state.py). Later stages fill all four steps;
+// (apps/worker/src/state.ts). Later stages fill all four steps;
 // stopped leads (lost, unsubscribed) show an empty bar.
 export const STEPS = ["Ingested", "Researched", "Scored", "Drafted"] as const;
 

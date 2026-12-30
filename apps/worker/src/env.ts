@@ -1,7 +1,5 @@
-import type { Client } from "@neondatabase/serverless";
-
 export interface Env {
-  DATABASE_URL: string;
+  DB: D1Database;
   JWT_SECRET: string;
   JWT_EXPIRE_MINUTES?: string;
   GEMINI_API_KEY?: string;
@@ -28,5 +26,5 @@ export interface Principal {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { db: Client; principal: Principal };
+  Variables: { db: D1Database; principal: Principal };
 };

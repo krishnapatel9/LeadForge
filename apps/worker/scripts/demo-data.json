@@ -1,0 +1,550 @@
+{
+ "campaigns": {
+  "saas": {
+   "name": "Demo: Series A–B SaaS growth leaders (US)",
+   "icp": {
+    "industry": "SaaS",
+    "company_size": "50-200 employees"
+   },
+   "active": true
+  },
+  "dtc": {
+   "name": "Demo: DTC brands scaling paid social",
+   "icp": {
+    "industry": "E-commerce / DTC",
+    "company_size": "10-50 employees"
+   },
+   "active": true
+  },
+  "fin": {
+   "name": "Demo: FinTech marketing heads",
+   "icp": {
+    "industry": "FinTech",
+    "company_size": "200-500 employees"
+   },
+   "active": false
+  }
+ },
+ "leads": [
+  {
+   "stage": "new",
+   "days": 1,
+   "campaign": "saas",
+   "company": {
+    "name": "Northwind Analytics",
+    "domain": "northwind-analytics.example",
+    "industry": "SaaS",
+    "employees": 90,
+    "revenue": "$5M-$10M",
+    "funding": "Series A",
+    "tech": [
+     "HubSpot",
+     "Segment",
+     "Webflow"
+    ]
+   },
+   "lead": {
+    "name": "Priya Shah",
+    "title": "VP Marketing",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Marketing Manager",
+    "Demand Generation Lead"
+   ],
+   "news": [
+    "Raised a $14M Series A"
+   ]
+  },
+  {
+   "stage": "new",
+   "days": 2,
+   "campaign": "dtc",
+   "company": {
+    "name": "Bramble & Oak",
+    "domain": "brambleoak.example",
+    "industry": "DTC",
+    "employees": 35,
+    "revenue": "$1M-$5M",
+    "funding": "Seed",
+    "tech": [
+     "Shopify",
+     "Klaviyo",
+     "Meta Ads"
+    ]
+   },
+   "lead": {
+    "name": "Marcus Lindqvist",
+    "title": "Head of Growth",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Performance Marketing Specialist"
+   ],
+   "news": [
+    "Launched a subscription box"
+   ]
+  },
+  {
+   "stage": "new",
+   "days": 3,
+   "campaign": "fin",
+   "company": {
+    "name": "Ledgerline",
+    "domain": "ledgerline.example",
+    "industry": "FinTech",
+    "employees": 320,
+    "revenue": "$20M-$50M",
+    "funding": "Series C",
+    "tech": [
+     "Salesforce",
+     "Marketo"
+    ]
+   },
+   "lead": {
+    "name": "Hannah Okafor",
+    "title": "Director of Brand",
+    "verified": false,
+    "linkedin": true
+   },
+   "hiring": [],
+   "news": []
+  },
+  {
+   "stage": "researched",
+   "days": 4,
+   "campaign": "saas",
+   "company": {
+    "name": "Quillstack",
+    "domain": "quillstack.example",
+    "industry": "Software",
+    "employees": 60,
+    "revenue": "$1M-$5M",
+    "funding": "Seed",
+    "tech": [
+     "Intercom",
+     "Google Ads"
+    ]
+   },
+   "lead": {
+    "name": "Diego Ramírez",
+    "title": "Marketing Lead",
+    "verified": true,
+    "linkedin": false
+   },
+   "hiring": [
+    "Content Marketing Manager"
+   ],
+   "news": [
+    "Opened a London office"
+   ],
+   "research": [
+    "Quillstack is a seed-stage developer-docs tool expanding into Europe with a one-person marketing team. Hiring a content marketer suggests they need a repeatable content engine but have no senior owner for it yet.",
+    [
+     "New London office: EU launch content and localized ads",
+     "Hiring a content marketer: offer a content system they can hand over",
+     "Google Ads only: room to add developer-community channels"
+    ]
+   ]
+  },
+  {
+   "stage": "researched",
+   "days": 6,
+   "campaign": "dtc",
+   "company": {
+    "name": "Saltwater Supply Co.",
+    "domain": "saltwatersupply.example",
+    "industry": "E-commerce",
+    "employees": 18,
+    "revenue": "<$1M",
+    "funding": null,
+    "tech": [
+     "Shopify"
+    ]
+   },
+   "lead": {
+    "name": "Emily Tran",
+    "title": "Founder",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [],
+   "news": [],
+   "research": [
+    "Saltwater Supply Co. is a small Shopify store with no visible paid acquisition or email tooling. There is little public signal to personalize on beyond the founder-led brand.",
+    [
+     "Founder-led brand: story-driven creative",
+     "No email platform detected: quick win with flows"
+    ]
+   ]
+  },
+  {
+   "stage": "scored",
+   "days": 7,
+   "campaign": "saas",
+   "company": {
+    "name": "Corvid Labs",
+    "domain": "corvidlabs.example",
+    "industry": "SaaS",
+    "employees": 140,
+    "revenue": "$10M-$20M",
+    "funding": "Series B",
+    "tech": [
+     "HubSpot",
+     "Gong",
+     "LinkedIn Ads"
+    ]
+   },
+   "lead": {
+    "name": "Aisha Rahman",
+    "title": "Head of Demand Gen",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Analyst",
+    "Paid Media Manager"
+   ],
+   "news": [
+    "Series B led by a top-tier fund"
+   ],
+   "research": [
+    "Corvid Labs just closed a Series B and is hiring both a growth analyst and a paid media manager, which points to a push to scale paid acquisition with tighter measurement.",
+    [
+     "Series B: board pressure to grow pipeline quickly",
+     "Hiring paid media + analytics: they want accountable spend",
+     "LinkedIn Ads in stack: B2B paid social is already a channel"
+    ]
+   ],
+   "rejected": [
+    "Quick question",
+    "Hi Aisha,\n\nWe are a digital marketing agency. Can we help you grow?\n\nThanks"
+   ]
+  },
+  {
+   "stage": "scored",
+   "days": 9,
+   "campaign": "fin",
+   "company": {
+    "name": "Paysprout",
+    "domain": "paysprout.example",
+    "industry": "FinTech",
+    "employees": 410,
+    "revenue": "$50M+",
+    "funding": "Series D",
+    "tech": [
+     "Salesforce"
+    ]
+   },
+   "lead": {
+    "name": "Tom Becker",
+    "title": "Brand Manager",
+    "verified": false,
+    "linkedin": false
+   },
+   "hiring": [],
+   "news": [],
+   "research": [
+    "Paysprout is a late-stage payments company outside the core ICP size band, with an established in-house brand team and no visible growth hiring.",
+    [
+     "Large in-house team: likely low need for an outside agency"
+    ]
+   ]
+  },
+  {
+   "stage": "outreach_drafted",
+   "days": 5,
+   "campaign": "saas",
+   "company": {
+    "name": "Helix Forms",
+    "domain": "helixforms.example",
+    "industry": "SaaS",
+    "employees": 75,
+    "revenue": "$5M-$10M",
+    "funding": "Series A",
+    "tech": [
+     "HubSpot",
+     "Webflow",
+     "Google Ads"
+    ]
+   },
+   "lead": {
+    "name": "Jordan Ellis",
+    "title": "VP Growth",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Marketing Manager"
+   ],
+   "news": [
+    "Raised a $9M Series A"
+   ],
+   "research": [
+    "Helix Forms raised a Series A and is hiring its first growth marketer, so the VP Growth is likely covering paid and lifecycle alone while building the team.",
+    [
+     "Fresh Series A: targets for pipeline growth",
+     "First growth hire: interim help until the role is filled",
+     "Webflow + HubSpot: fast landing-page tests"
+    ]
+   ],
+   "draft": [
+    "Bridging the gap before your first growth hire",
+    "Hi Jordan,\n\nCongrats on the Series A. I saw Helix Forms is hiring its first growth marketing manager, which usually means the VP Growth is running paid and lifecycle alone for a while.\n\nWe run paid acquisition and landing-page testing for Series A SaaS teams on HubSpot and Webflow, and we hand everything over cleanly once the in-house hire starts.\n\nWould a 20-minute call next week be useful?"
+   ]
+  },
+  {
+   "stage": "outreach_drafted",
+   "days": 8,
+   "campaign": "dtc",
+   "company": {
+    "name": "Kindred Coffee",
+    "domain": "kindredcoffee.example",
+    "industry": "DTC",
+    "employees": 45,
+    "revenue": "$5M-$10M",
+    "funding": "Seed",
+    "tech": [
+     "Shopify",
+     "Klaviyo",
+     "TikTok Ads"
+    ]
+   },
+   "lead": {
+    "name": "Sofia Marino",
+    "title": "Director of Ecommerce",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Marketing Lead"
+   ],
+   "news": [
+    "Entered 400 grocery stores"
+   ],
+   "research": [
+    "Kindred Coffee is moving from DTC into retail and hiring a growth lead, so online acquisition has to keep pace while the team's attention shifts to stores.",
+    [
+     "Retail expansion: protect DTC growth during the shift",
+     "TikTok Ads in stack: creative testing at volume",
+     "Hiring a growth lead: interim support"
+    ]
+   ],
+   "draft": [
+    "Keeping DTC growing while Kindred goes into stores",
+    "Hi Sofia,\n\nSaw the news about Kindred landing in 400 grocery stores, great milestone. When brands make that move, online acquisition often stalls while the team focuses on retail.\n\nWe run TikTok and Meta creative testing for Shopify brands at your stage, so DTC keeps growing while you build out retail.\n\nOpen to a short call to compare notes?"
+   ]
+  },
+  {
+   "stage": "outreach_drafted",
+   "days": 10,
+   "campaign": "saas",
+   "company": {
+    "name": "Tidepool CRM",
+    "domain": "tidepoolcrm.example",
+    "industry": "SaaS",
+    "employees": 110,
+    "revenue": "$10M-$20M",
+    "funding": "Series B",
+    "tech": [
+     "Salesforce",
+     "6sense",
+     "LinkedIn Ads"
+    ]
+   },
+   "lead": {
+    "name": "Ben Adeyemi",
+    "title": "Head of Marketing",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Demand Generation Manager",
+    "Marketing Ops Specialist"
+   ],
+   "news": [
+    "Launched an AI assistant"
+   ],
+   "research": [
+    "Tidepool CRM is hiring for demand gen and marketing ops after launching an AI feature, which suggests a launch campaign without the ops capacity to run it.",
+    [
+     "New AI assistant: launch campaign",
+     "Hiring demand gen + ops: capacity gap right now",
+     "6sense in stack: account-based campaigns are possible"
+    ]
+   ],
+   "draft": [
+    "Launch support for Tidepool's AI assistant",
+    "Hi Ben,\n\nThe AI assistant launch looks strong. With demand gen and marketing ops roles both open, I imagine the launch campaign is competing for very few hands.\n\nWe build and run account-based launch campaigns on Salesforce and 6sense for B2B SaaS teams, and can start in about a week.\n\nWorth a quick conversation?"
+   ]
+  },
+  {
+   "stage": "outreach_sent",
+   "days": 14,
+   "campaign": "saas",
+   "sent_days": 12,
+   "company": {
+    "name": "Lumen Ledger",
+    "domain": "lumenledger.example",
+    "industry": "SaaS",
+    "employees": 85,
+    "revenue": "$5M-$10M",
+    "funding": "Series A",
+    "tech": [
+     "HubSpot",
+     "Google Ads"
+    ]
+   },
+   "lead": {
+    "name": "Grace Whitfield",
+    "title": "CMO",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Marketing Manager"
+   ],
+   "news": [
+    "Raised a Series A"
+   ],
+   "research": [
+    "Lumen Ledger is a Series A finance SaaS hiring for growth, with Google Ads as its main paid channel.",
+    [
+     "Series A growth targets",
+     "Single paid channel: diversification"
+    ]
+   ],
+   "draft": [
+    "Diversifying Lumen Ledger's paid channels",
+    "Hi Grace,\n\nCongrats on the Series A. Most of Lumen Ledger's paid acquisition seems to run through Google Ads; we help finance SaaS teams add LinkedIn and partner channels without raising CAC.\n\nWould a short call be useful?"
+   ]
+  },
+  {
+   "stage": "replied",
+   "days": 18,
+   "campaign": "dtc",
+   "sent_days": 16,
+   "replied_days": 15,
+   "company": {
+    "name": "Peak & Pine Outfitters",
+    "domain": "peakpine.example",
+    "industry": "E-commerce",
+    "employees": 60,
+    "revenue": "$5M-$10M",
+    "funding": "Series A",
+    "tech": [
+     "Shopify",
+     "Klaviyo",
+     "Meta Ads"
+    ]
+   },
+   "lead": {
+    "name": "Lucas Moreau",
+    "title": "VP Marketing",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Paid Social Manager"
+   ],
+   "news": [
+    "Opened a flagship store"
+   ],
+   "research": [
+    "Peak & Pine is hiring a paid social manager after opening a flagship store.",
+    [
+     "Hiring paid social: interim help",
+     "Flagship launch: local campaigns"
+    ]
+   ],
+   "draft": [
+    "Paid social while you hire",
+    "Hi Lucas,\n\nSaw the paid social role and the new flagship. We can run Meta campaigns for Peak & Pine until your hire starts.\n\nOpen to a chat?"
+   ]
+  },
+  {
+   "stage": "booked",
+   "days": 22,
+   "campaign": "saas",
+   "sent_days": 20,
+   "replied_days": 18,
+   "company": {
+    "name": "Orbitly",
+    "domain": "orbitly.example",
+    "industry": "SaaS",
+    "employees": 120,
+    "revenue": "$10M-$20M",
+    "funding": "Series B",
+    "tech": [
+     "HubSpot",
+     "LinkedIn Ads",
+     "Webflow"
+    ]
+   },
+   "lead": {
+    "name": "Nadia Petrova",
+    "title": "Head of Growth",
+    "verified": true,
+    "linkedin": true
+   },
+   "hiring": [
+    "Growth Marketing Manager",
+    "Marketing Analyst"
+   ],
+   "news": [
+    "Series B announced"
+   ],
+   "research": [
+    "Orbitly closed a Series B and is building out a growth team with analytics support.",
+    [
+     "Series B scale-up",
+     "Analytics hire: measurement focus",
+     "LinkedIn Ads already running"
+    ]
+   ],
+   "draft": [
+    "Scaling Orbitly's paid pipeline after the Series B",
+    "Hi Nadia,\n\nCongrats on the Series B. We help growth teams at your stage scale LinkedIn and search with clear pipeline reporting.\n\nWould a call next week work?"
+   ]
+  },
+  {
+   "stage": "unsubscribed",
+   "days": 20,
+   "campaign": "fin",
+   "sent_days": 19,
+   "company": {
+    "name": "Clearvault",
+    "domain": "clearvault.example",
+    "industry": "FinTech",
+    "employees": 230,
+    "revenue": "$20M-$50M",
+    "funding": "Series C",
+    "tech": [
+     "Marketo"
+    ]
+   },
+   "lead": {
+    "name": "Owen Gallagher",
+    "title": "Marketing Director",
+    "verified": true,
+    "linkedin": false
+   },
+   "hiring": [],
+   "news": [
+    "New compliance certification"
+   ],
+   "research": [
+    "Clearvault recently gained a compliance certification; marketing is run in-house.",
+    [
+     "Compliance milestone: trust-led messaging"
+    ]
+   ],
+   "draft": [
+    "Trust-led campaigns for Clearvault",
+    "Hi Owen,\n\nCongrats on the new certification. We help FinTech teams turn compliance milestones into trust-led campaigns.\n\nInterested in a quick call?"
+   ]
+  }
+ ]
+}
