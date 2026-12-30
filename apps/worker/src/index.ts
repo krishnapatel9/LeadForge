@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.ts";
 import { HttpError } from "./errors.ts";
-import { clientIp, perMinute } from "./limits.ts";
+import { chargeLogin, clientIp, perMinute } from "./limits.ts";
 import auth from "./routes/auth.ts";
 import campaigns from "./routes/campaigns.ts";
 import health from "./routes/health.ts";
@@ -40,7 +40,7 @@ app.use("*", async (c, next) => {
 app.use("*", async (c, next) => {
   await perMinute(c.env.API_LIMITER, clientIp(c));
   if (c.req.method === "POST" && c.req.path.replace(/\/+$/, "") === "/auth/login") {
-    await perMinute(c.env.LOGIN_LIMITER, clientIp(c));
+    await chargeLogin(c);
   }
   await next();
 });

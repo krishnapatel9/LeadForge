@@ -12,7 +12,7 @@ const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
 const DB = platform.env.DB;
 const env: Record<string, any> = {
   DB, JWT_SECRET: "test-secret", GEMINI_API_KEY: "k", SERVICE_API_KEY: "svc",
-  CORS_ORIGINS: "https://dash.example/", BOOTSTRAP_ADMIN_EMAIL: "admin@x.example",
+  CORS_ORIGINS: "https://dash.example/", LOGIN_PER_MINUTE: "1000", AI_PER_MINUTE: "1000", BOOTSTRAP_ADMIN_EMAIL: "admin@x.example",
   BOOTSTRAP_ADMIN_PASSWORD: "a-long-password-1",
 };
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as any;
@@ -265,5 +265,20 @@ describe("rate limits", () => {
     token = admin;
     expect((await api("POST", `/leads/${second}/research`)).status).toBe(200);
     delete env.AI_DAILY_LIMIT; delete env.WRITE_DAILY_LIMIT;
+  });
+
+  it("counts sign-ins and AI calls exactly", async () => {
+    await sql("delete from usage_counters");
+    env.LOGIN_PER_MINUTE = "2";
+    const login = async () => (await api("POST", "/auth/login", { email: "nobody@x.example", password: "wrong" })).status;
+    expect([await login(), await login(), await login()]).toEqual([401, 401, 429]);
+    env.LOGIN_PER_MINUTE = "1000";
+    env.AI_PER_MINUTE = "1";
+    const lead = async (n: number) => (await api("POST", "/leads/ingest", { company_name: "M", domain: `minute${n}.example`,
+      full_name: "M", title: "CMO", email: `m@minute${n}.example` })).body.lead_id;
+    const first = await lead(1), second = await lead(2);
+    expect((await api("POST", `/leads/${first}/research`)).status).toBe(200);
+    expect((await api("POST", `/leads/${second}/research`)).status).toBe(429);
+    env.AI_PER_MINUTE = "1000";
   });
 });

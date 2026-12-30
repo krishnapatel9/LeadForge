@@ -3,6 +3,8 @@ export interface Env {
   API_LIMITER?: RateLimit;
   LOGIN_LIMITER?: RateLimit;
   AI_LIMITER?: RateLimit;
+  LOGIN_PER_MINUTE?: string;
+  AI_PER_MINUTE?: string;
   AI_DAILY_LIMIT?: string;
   WRITE_DAILY_LIMIT?: string;
   JWT_SECRET: string;
