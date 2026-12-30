@@ -45,7 +45,8 @@ The addresses are in `.env.production`. If they change, update `CORS_ORIGINS` in
 
 * **Free-plan CPU limit** is 10 ms per request. Waiting on Gemini or D1 doesn't count; password
   hashing at sign-in is the heaviest step. Error 1102 means a request went over.
-* The sign-in throttle is per Worker instance; add a rate-limiting rule for a hard limit.
+* Rate limits are set in `wrangler.toml` (see the README). The per-minute ones are approximate,
+  counted per Cloudflare location; the daily ones are exact.
 * D1 keeps restorable history: `npx wrangler d1 time-travel info leadforge`.
 * The old Render service, Vercel project, Neon database and `leadforge-keepalive` Worker are unused
   and can be deleted.

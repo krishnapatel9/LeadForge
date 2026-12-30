@@ -1,5 +1,10 @@
 export interface Env {
   DB: D1Database;
+  API_LIMITER?: RateLimit;
+  LOGIN_LIMITER?: RateLimit;
+  AI_LIMITER?: RateLimit;
+  AI_DAILY_LIMIT?: string;
+  WRITE_DAILY_LIMIT?: string;
   JWT_SECRET: string;
   JWT_EXPIRE_MINUTES?: string;
   GEMINI_API_KEY?: string;

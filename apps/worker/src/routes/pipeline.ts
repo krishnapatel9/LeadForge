@@ -8,6 +8,7 @@ import { ensureSameOrg, pipelineCaller } from "../auth.ts";
 import { isUuid, now, one, run, sqlList, stmt } from "../db.ts";
 import type { AppEnv, Principal } from "../env.ts";
 import { HttpError } from "../errors.ts";
+import { chargeAi } from "../limits.ts";
 import { outreach_draft_v1, research_brief_v1 } from "../prompts.ts";
 import { score } from "../scoring.ts";
 import { type Action, RESULT_STAGE, requireTransition, TRANSITIONS } from "../state.ts";
@@ -69,6 +70,7 @@ app.post("/:id/research", pipelineCaller, async (c) => {
   const lead = await loadLead(db, id, principal, "research");
   const company = await one(db, "select * from companies where id = ?1", [lead.company_id]);
   const extra = await one(db, "select * from enrichment_data where lead_id = ?1", [id]);
+  await chargeAi(c);
   try {
     const raw = await callStructured(c.env, research_brief_v1, {
       company_name: company.name,
@@ -136,6 +138,7 @@ app.post("/:id/draft-outreach", pipelineCaller, async (c) => {
   if (brief.insufficient_signal) {
     throw new HttpError(422, "The research brief flagged insufficient signal for this lead. Review it by hand instead of sending a generic draft.");
   }
+  await chargeAi(c);
   try {
     const raw = await callStructured(c.env, outreach_draft_v1, {
       agency_context: AGENCY_CONTEXT,

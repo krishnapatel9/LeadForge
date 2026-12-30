@@ -16,8 +16,27 @@ LEADFORGE_MODEL = "gemini-3.5-flash"
 AGENCY_POSTAL_ADDRESS = "LeadForge Agency, 548 Market St, San Francisco, CA 94104"
 # Public URL of this Worker (used in unsubscribe links). Empty = use the request's own origin.
 PUBLIC_API_URL = ""
+# Daily allowance per non-admin account (see src/limits.ts)
+AI_DAILY_LIMIT = "40"
+WRITE_DAILY_LIMIT = "200"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "leadforge"
 database_id = "756c33dd-364b-45bb-ae41-8d5f19bc8b36"
+
+# Per-minute limits (period must be 10 or 60 seconds)
+[[ratelimits]]
+name = "API_LIMITER"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "AI_LIMITER"
+namespace_id = "1003"
+simple = { limit = 6, period = 60 }

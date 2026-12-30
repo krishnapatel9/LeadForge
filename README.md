@@ -78,6 +78,18 @@ Passwords are hashed with PBKDF2; tokens last 8 hours and the user is re-read on
 Every outreach email carries a postal address, a signed one-click unsubscribe link and
 `List-Unsubscribe` headers; unsubscribing cancels any pending draft.
 
+## Limits
+
+| Limit | Value | Where |
+|---|---|---|
+| Requests per IP | 120 a minute | `wrangler.toml` |
+| Sign-ins per IP | 10 a minute | `wrangler.toml` |
+| AI calls per account | 6 a minute | `wrangler.toml` |
+| AI calls, non-admin account | 40 a day | `AI_DAILY_LIMIT` |
+| Changes, non-admin account | 200 a day | `WRITE_DAILY_LIMIT` |
+
+A shared account shares its allowance. Over a limit, the API answers `429`.
+
 ## Deploying
 
 See [DEPLOY.md](DEPLOY.md).

@@ -234,3 +234,36 @@ describe("concurrency and failure handling", () => {
     expect((await api("POST", `/leads/${stuck}/outreach/reject`)).status).toBe(200);
   });
 });
+
+describe("rate limits", () => {
+  const limiter = (allow: number) => { let n = 0; return { limit: async () => ({ success: ++n <= allow }) }; };
+
+  it("answers 429 with Retry-After once a per-minute limit is hit", async () => {
+    env.LOGIN_LIMITER = limiter(1);
+    const login = () => api("POST", "/auth/login", { email: "admin@x.example", password: "wrong" });
+    expect((await login()).status).toBe(401);
+    const blocked = await login();
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).toBe("60");
+    delete env.LOGIN_LIMITER;
+  });
+
+  it("caps a non-admin account per day, but not an admin", async () => {
+    const admin = (await api("POST", "/auth/login", { email: "admin@x.example", password: env.BOOTSTRAP_ADMIN_PASSWORD })).body.access_token;
+    await sql(`insert into users (org_id, email, role, password_hash)
+      select org_id, 'ops@x.example', 'ops', password_hash from users where email = 'admin@x.example'`);
+    token = (await api("POST", "/auth/login", { email: "ops@x.example", password: env.BOOTSTRAP_ADMIN_PASSWORD })).body.access_token;
+    env.AI_DAILY_LIMIT = "1";
+    const ingest = async (n: number) => (await api("POST", "/leads/ingest", { company_name: "L", domain: `limit${n}.example`,
+      full_name: "L", title: "CMO", email: `l@limit${n}.example` })).body.lead_id;
+    const first = await ingest(1), second = await ingest(2);
+    expect((await api("POST", `/leads/${first}/research`)).status).toBe(200);
+    expect((await api("POST", `/leads/${second}/research`)).status).toBe(429);
+    env.WRITE_DAILY_LIMIT = "1";
+    expect((await api("POST", `/leads/${second}/score`)).status).toBe(429);
+    expect((await api("GET", "/leads")).status).toBe(200); // reading still works
+    token = admin;
+    expect((await api("POST", `/leads/${second}/research`)).status).toBe(200);
+    delete env.AI_DAILY_LIMIT; delete env.WRITE_DAILY_LIMIT;
+  });
+});

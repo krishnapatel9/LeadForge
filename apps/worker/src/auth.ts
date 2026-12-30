@@ -7,6 +7,7 @@ import { safeEqual, verifyToken } from "./crypto.ts";
 import { isUuid, one } from "./db.ts";
 import type { AppEnv, Env, Principal } from "./env.ts";
 import { HttpError } from "./errors.ts";
+import { chargeWrite } from "./limits.ts";
 
 export const serviceKeyMatches = (env: Env, provided: string | undefined) =>
   Boolean(env.SERVICE_API_KEY && provided && safeEqual(env.SERVICE_API_KEY, provided));
@@ -34,6 +35,7 @@ export function requireRoles(roles: string[], { allowService = false } = {}): Mi
     const ok = principal.kind === "service" ? allowService : roles.includes(principal.role);
     if (!ok) throw new HttpError(403, "Not allowed for your role");
     c.set("principal", principal);
+    if (c.req.method !== "GET") await chargeWrite(c, principal);
     await next();
   };
 }
