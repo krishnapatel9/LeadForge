@@ -723,7 +723,7 @@ kbd {
   padding: 10px 0;
 }
 
-.bar {
+.funnel-bar {
   height: 44px;
   background: var(--brand);
   color: var(--onbrand);
@@ -736,7 +736,7 @@ kbd {
   transition: width 0.3s ease;
 }
 
-.bar.out {
+.funnel-bar.out {
   background: var(--bg);
   color: var(--ink);
   border: 2px solid var(--ink);

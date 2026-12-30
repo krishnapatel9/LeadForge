@@ -106,7 +106,7 @@ export default function PerformancePage() {
                 <div key={f.stage}>
                   <div className="fr">
                     <div>{f.stage}</div>
-                    <div className={`bar${i % 2 ? " out" : ""}`} style={{ width: `${Math.max(p, 8)}%` }}>
+                    <div className={`funnel-bar${i % 2 ? " out" : ""}`} style={{ width: `${Math.max(p, 8)}%` }}>
                       {f.count}
                       <span style={{ fontWeight: 400, marginLeft: 8, opacity: 0.8 }}>{p.toFixed(1)}%</span>
                     </div>
