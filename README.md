@@ -11,7 +11,7 @@ original FastAPI + Postgres design).
 | Dashboard | https://leadforge-dashboard.krishna-patel092004.workers.dev |
 | API health | https://leadforge-api.krishna-patel092004.workers.dev/health |
 
-The data is synthetic (`.example` addresses only) and no email is sent. Ask the maintainer for a sign-in.
+The data is synthetic (`.example` addresses only) and no email is sent. Demo login: `demo@demo.com` / `E4s8XqiZuvwJbk9N7OC2` (can run research, scoring and drafting; cannot approve emails).
 
 | Part | Tech |
 |---|---|
