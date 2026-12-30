@@ -88,7 +88,7 @@ export default function LeadDossier({
         `Couldn't ${action} the draft.`
       );
       if (action === "approve") {
-        showToast(res.transport === "mock" ? "Approved. Email logged (SMTP not configured)." : "Approved and sent.");
+        showToast(res.transport === "mock" ? "Approved. Email logged (email not configured)." : "Approved and sent.");
         trackEvent("lead_approved", { leadId });
       } else {
         showToast("Rejected. Draft removed.");

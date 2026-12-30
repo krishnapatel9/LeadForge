@@ -8,10 +8,10 @@ This repository contains the **fully realized LeadForge Application**, which orc
 
 | Component | Tech Stack | Status |
 |---|---|---|
-| **API Backend** | FastAPI, Python 3.12+, SQLAlchemy (async) | Pipeline (ingest → research → score → draft → approve/send), campaigns, reports, health |
-| **Database** | PostgreSQL (Neon in production) | Migrations in `apps/api/db/migrations`, applied by `python -m apps.api.scripts.migrate` |
+| **API Backend** | Cloudflare Workers, TypeScript + Hono (`apps/worker`; `apps/api` is the older Python version) | Pipeline (ingest → research → score → draft → approve/send), campaigns, reports, health |
+| **Database** | PostgreSQL (Neon in production) | Migrations in `apps/api/db/migrations`, applied by `npm run migrate` in `apps/worker` |
 | **Dashboard UI** | Next.js 14 | Implements the monochrome prototype: Pipeline, Approvals, Campaigns, Performance, Integrations, Help |
-| **Hosting** | Vercel, Render, Neon, Cloudflare | All free tiers, no Docker (see [DEPLOY.md](DEPLOY.md)) |
+| **Hosting** | Vercel, Cloudflare, Neon | All free tiers, no Docker (see [DEPLOY.md](DEPLOY.md)) |
 | **Automation** | Apollo / Clay / n8n | Push leads to `POST /leads/ingest` with the service key |
 
 ### Lead pipeline
@@ -78,10 +78,9 @@ when the API isn't on `http://localhost:8000`.
 ### 5. Hosting (free)
 
 See **[DEPLOY.md](DEPLOY.md)**: the dashboard on Vercel (Root Directory `apps/dashboard`), the API on
-Render's free plan (`render.yaml`), Postgres on Neon, and a Cloudflare cron Worker
-(`infrastructure/cloudflare/keepalive`) that pings the API every 10 minutes so it doesn't sleep.
-The API applies new migrations on every start (`python -m apps.api.scripts.migrate`), and
-`BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` create the first login on a fresh database.
+Cloudflare Workers (`apps/worker`), Postgres on Neon. Run the Worker locally with `npm run dev`
+and test it with `npm test` from `apps/worker`. The setup and test commands for `apps/api` in this
+file apply to the older Python version.
 
 ## Authentication
 

@@ -1,0 +1,4 @@
+DATABASE_URL=postgresql://user:password@host/db?sslmode=require
+JWT_SECRET=change-me-to-a-long-random-string
+GEMINI_API_KEY=
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001

@@ -65,7 +65,7 @@ export default function NeedsApprovalPage() {
       );
       showToast(
         res.transport === "mock"
-          ? `Approved. Email to ${current.full_name} logged (SMTP not configured).`
+          ? `Approved. Email to ${current.full_name} logged (email not configured).`
           : `Approved. ${current.full_name} has been emailed.`
       );
       trackEvent("lead_approved", { leadId: current.lead_id });

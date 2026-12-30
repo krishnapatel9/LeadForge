@@ -1,0 +1,18 @@
+name = "leadforge-api"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "e2f7d218d95793f5462a020eb69e773d"
+
+[observability]
+enabled = true
+
+# Non-secret settings. Secrets are set with `npx wrangler secret put NAME`:
+# DATABASE_URL, JWT_SECRET, GEMINI_API_KEY, SERVICE_API_KEY (optional),
+# BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, RESEND_API_KEY (optional).
+[vars]
+CORS_ORIGINS = "https://lead-forge-u97p.vercel.app"
+LEADFORGE_MODEL = "gemini-3.5-flash"
+AGENCY_POSTAL_ADDRESS = "LeadForge Agency, 548 Market St, San Francisco, CA 94104"
+# Public URL of this Worker (used in unsubscribe links). Empty = use the request's own origin.
+PUBLIC_API_URL = ""
